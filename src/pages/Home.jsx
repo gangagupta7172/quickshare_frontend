@@ -18,8 +18,8 @@ function Home() {
   const validateRoomId = () => {
     const trimmedRoomId = roomId.trim();
 
-    if (!/^\d{6}$/.test(trimmedRoomId)) {
-      setError("Room ID must contain exactly 6 digits.");
+    if (trimmedRoomId.length !== 8) {
+      setError("Room ID must be exactly 8 characters.");
       return false;
     }
 
@@ -38,6 +38,8 @@ function Home() {
     sessionStorage.setItem("session_token", data.session_token);
     sessionStorage.setItem("user_name", data.user_name || "");
     sessionStorage.setItem("room_id", data.room_id);
+
+    
 
     navigate(`/room/${encodeURIComponent(data.room_id)}`);
   };
@@ -128,13 +130,11 @@ function Home() {
           <input
             id="room-id"
             type="text"
-            inputMode="numeric"
-            maxLength={6}
-            placeholder="Enter 6-digit Room ID"
+            maxLength={8}
+            placeholder="Enter 8-character Room ID"
             value={roomId}
             onChange={(event) => {
-              const digitsOnly = event.target.value.replace(/\D/g, "");
-              setRoomId(digitsOnly.slice(0, 6));
+              setRoomId(event.target.value.slice(0, 8));
               setError("");
             }}
             disabled={loading}

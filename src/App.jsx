@@ -1,3 +1,4 @@
+
 import {
   BrowserRouter,
   Routes,
@@ -12,29 +13,14 @@ import ChatRoom from "./pages/ChatRoom";
 function App() {
   return (
     <BrowserRouter>
-
       <Routes>
-
-        <Route
-          path="/"
-          element={<Home />}
-        />
-
-        <Route
-          path="/join"
-          element={<JoinRoom />}
-        />
-
-        <Route
-          path="/room/:roomId"
-          element={<ChatRoom />}
-        />
-
+        <Route path="/" element={<Home />} />
+        <Route path="/join" element={<JoinRoom />} />
+        <Route path="/room/:roomId" element={<ChatRoom />} />
+        
       </Routes>
-
     </BrowserRouter>
   );
 }
-
 
 export default App;

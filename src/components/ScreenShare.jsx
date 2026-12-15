@@ -170,7 +170,11 @@ const ScreenShare = ({ socket, userName }) => {
         offer: peer.localDescription,
       });
     } catch (error) {
-      console.error("❌ Screen sharing failed:", error);
+     console.error("❌ Screen sharing failed:", {
+  name: error?.name,
+  message: error?.message,
+  error,
+});
       setShareStatus("Screen sharing could not be started.");
       setIsSharing(false);
     }
@@ -567,7 +571,7 @@ const RemoteScreen = ({ userName, stream }) => {
           borderRadius: "8px",
           background: "#111",
         }}
-      />
+      />from_user
     </div>
   );
 };

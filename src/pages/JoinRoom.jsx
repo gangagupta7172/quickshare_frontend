@@ -26,11 +26,9 @@ function JoinRoom() {
 
     setError("");
 
-    if (!roomId.trim()) {
-
-      setError(
-        "Please enter a Room ID"
-      );
+    const trimmedRoomId = roomId.trim();
+    if (trimmedRoomId.length !== 8) {
+      setError("Room ID must be exactly 8 characters.");
 
       return;
     }
@@ -40,10 +38,10 @@ function JoinRoom() {
       setLoading(true);
 
       const response =
-      await getRoomHistoryApi(roomId);
+      await getRoomHistoryApi(trimmedRoomId);
 
       navigate(
-        `/room/${response.room_id}`
+        `/room/${encodeURIComponent(response.room_id)}`
       );
 
     } catch (error) {
@@ -88,13 +86,10 @@ function JoinRoom() {
 
           <input
             type="text"
-            placeholder="Example: ABC123"
+            maxLength={8}
+            placeholder="Enter 8-character Room ID"
             value={roomId}
-            onChange={(event) =>
-              setRoomId(
-                event.target.value.toUpperCase()
-              )
-            }
+            onChange={(event) => setRoomId(event.target.value.slice(0, 8))}
           />
 
 
