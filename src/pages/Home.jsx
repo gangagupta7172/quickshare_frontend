@@ -6,6 +6,7 @@ import {
   createRoomApi,
   joinRoomApi,
 } from "../api/roomApi";
+import { ArrowRight, LogIn, Plus, Users } from "lucide-react";
 
 function Home() {
   const navigate = useNavigate();
@@ -18,8 +19,8 @@ function Home() {
   const validateRoomId = () => {
     const trimmedRoomId = roomId.trim();
 
-    if (trimmedRoomId.length !== 8) {
-      setError("Room ID must be exactly 8 characters.");
+    if (trimmedRoomId.length < 2 || trimmedRoomId.length > 16) {
+      setError("Room ID must be between 2 and 16 characters.");
       return false;
     }
 
@@ -110,63 +111,84 @@ function Home() {
   };
 
   return (
-    <div className="home-page">
+    <div className="home-page quick-share-home-page">
       <main className="home-container">
-        {/* LOGO */}
-        <div className="main-logo">
-          <span className="logo-q">Q</span>
-          <span className="logo-lightning">⚡</span>
-          <span className="logo-s">S</span>
-        </div>
-
-        <h1 className="home-title">
-          Quick <span>Share</span>
-        </h1>
-
-      
-        <div className="home-form">
-          <label htmlFor="room-id">Enter Room ID</label>
-
-          <input
-            id="room-id"
-            type="text"
-            maxLength={8}
-            placeholder="Enter 8-character Room ID"
-            value={roomId}
-            onChange={(event) => {
-              setRoomId(event.target.value.slice(0, 8));
-              setError("");
-            }}
-            disabled={loading}
+        <a
+          className="home-banner-link"
+          href="https://mothermiracle.com/"
+          aria-label="Visit Mother Miracle School website"
+        >
+          <img
+            className="home-banner"
+            src="/mother-miracle-school-banner.jpeg"
+            alt="Mother Miracle School - Breaking the Cycle of Poverty through Education, Nutrition, and Healthcare."
           />
+        </a>
 
-          {error && (
-            <p className="home-error" role="alert">
-              {error}
-            </p>
-          )}
-
-          {/* BUTTONS */}
-          <div className="home-buttons">
-            <button
-              type="button"
-              className="create-room-button"
-              onClick={handleCreateRoom}
-              disabled={loading}
-            >
-              {loading ? "Please wait..." : "Create Room →"}
-            </button>
-
-            <button
-              type="button"
-              className="join-room-button"
-              onClick={handleJoinRoom}
-              disabled={loading}
-            >
-              {loading ? "Please wait..." : "Join Room"}
-            </button>
+        <section className="home-card" aria-label="Quick Share room access">
+          <div className="main-logo" aria-hidden="true">
+            <span className="logo-q">Q</span>
+            <span className="logo-lightning">⚡</span>
+            <span className="logo-s">S</span>
           </div>
-        </div>
+
+          <h1 className="home-title">
+            Quick <span>Share</span>
+          </h1>
+
+          <p className="home-tagline">
+            Connect <span>•</span> Share <span>•</span> Collaborate
+          </p>
+
+          <div className="home-form">
+            <label htmlFor="room-id">Enter Room ID</label>
+
+            <div className="room-id-input-wrap">
+              <Users className="room-id-icon" size={20} aria-hidden="true" />
+              <input
+                id="room-id"
+                type="text"
+                maxLength={16}
+                placeholder="Enter Room ID (2-16 characters)"
+                value={roomId}
+                onChange={(event) => {
+                  setRoomId(event.target.value.slice(0, 16));
+                  setError("");
+                }}
+                disabled={loading}
+              />
+            </div>
+
+            {error && (
+              <p className="home-error" role="alert">
+                {error}
+              </p>
+            )}
+
+            <div className="home-buttons">
+              <button
+                type="button"
+                className="join-room-button"
+                onClick={handleJoinRoom}
+                disabled={loading}
+              >
+                <LogIn size={20} aria-hidden="true" />
+                <span>{loading ? "Please wait..." : "Join Room"}</span>
+              </button>
+
+              <button
+                type="button"
+                className="create-room-button"
+                onClick={handleCreateRoom}
+                disabled={loading}
+              >
+                <Plus size={23} strokeWidth={3} aria-hidden="true" />
+                <span>{loading ? "Please wait..." : "Create Room"}</span>
+                {!loading && <ArrowRight size={19} aria-hidden="true" />}
+              </button>
+            </div>
+          </div>
+        </section>
       </main>
     </div>
   );

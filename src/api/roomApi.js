@@ -1,6 +1,6 @@
 
 import axios from "axios";
-const API_URL = "http://192.168.1.185:8000";
+const API_URL = "http://192.168.0.112:8000";
 
 // =========================================================
 // CREATE ROOM
@@ -54,6 +54,7 @@ export const getActiveUsersApi = async (sessionToken) => {
   return axios.get(`${API_URL}/room/active-users`, {
     params: { session_token: sessionToken },
   });
+
 };
 
 // =========================================================

@@ -24,9 +24,18 @@ import { getMyDetailsApi } from "../api/roomApi";
 import { connectWebSocket } from "../api/websocket";
 import ScreenShare from "../components/ScreenShare";
 import { Download } from "lucide-react";
-import { Copy, Check, Trash2 } from "lucide-react";
+import {
+  Copy,
+  Check,
+  LoaderCircle,
+  MessageCircleX,
+  MessageSquarePlus,
+  Reply,
+  Trash2,
+  X,
+} from "lucide-react";
 import MessageContent from "../components/MessageContent";
-const API_URL = "http://192.168.0.151:8000";
+const API_URL = "http://192.168.0.112:8000";
 
 const normalizeRole = (role) =>
   String(role || "user").trim().toLowerCase();
@@ -83,6 +92,38 @@ const getErrorMessage = (err, fallback) =>
   err?.message ||
   fallback;
 
+const getMessageId = (item) => item?._id ?? item?.message_id;
+
+const getMessagePreview = (item) => {
+  const content =
+    typeof item?.message === "string" ? item.message.trim() : "";
+
+  if (content) return content;
+  if (item?.filename) return item.filename;
+  return item?.file_id ? "Shared file" : "Message";
+};
+
+const buildReplyReference = (item) => ({
+  message_id: getMessageId(item) ?? null,
+  user_name: item.user_name || item.username || "User",
+  message: typeof item.message === "string" ? item.message : "",
+  file_id: item.file_id ?? null,
+  filename: item.filename ?? null,
+});
+
+const buildReplyPayload = (replyTo) => {
+  if (!replyTo) return {};
+
+  const messageId = replyTo.message_id;
+
+  return {
+    reply_to: messageId,
+    reply_to_id: messageId,
+    reply_to_user_name: replyTo.user_name,
+    reply_to_preview: getMessagePreview(replyTo),
+  };
+};
+
 const ChatRoom = () => {
   const { roomId: routeRoomId } = useParams();
   const navigate = useNavigate();
@@ -97,6 +138,7 @@ const ChatRoom = () => {
   // Chat state
   const [messages, setMessages] = useState([]);
   const [message, setMessage] = useState("");
+  const [replyTo, setReplyTo] = useState(null);
   const [loading, setLoading] = useState(true);
   const [connected, setConnected] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -141,6 +183,7 @@ const [isChangingChatStatus, setIsChangingChatStatus] = useState(false);
   // Refs
   const socketRef = useRef(null);
   const fileInputRef = useRef(null);
+  const messageInputRef = useRef(null);
   const messagesEndRef = useRef(null);
   const actionLockRef = useRef(false);
   const seenMessageIdsRef = useRef(new Set());
@@ -275,34 +318,34 @@ const handleCopyMessage = async (item) => {
     [sessionToken]
   );
 
-  useEffect(() => {
-    if (!validRoomId || !sessionToken) return undefined;
+  // useEffect(() => {
+  //   if (!validRoomId || !sessionToken) return undefined;
 
-    let isActive = true;
+  //   let isActive = true;
 
-    const refreshActiveUsers = async () => {
-      try {
-        const response = await getActiveUsersApi(sessionToken);
-        const users = normalizeActiveUsers(response.data);
+  //   const refreshActiveUsers = async () => {
+  //     try {
+  //       const response = await getActiveUsersApi(sessionToken);
+  //       const users = normalizeActiveUsers(response.data);
 
-        if (isActive && users) {
-          setActiveUsers(users);
-        }
-      } catch (err) {
-        if (isActive) {
-          console.error("Failed to load active users:", err);
-        }
-      }
-    };
+  //       if (isActive && users) {
+  //         setActiveUsers(users);
+  //       }
+  //     } catch (err) {
+  //       if (isActive) {
+  //         console.error("Failed to load active users:", err);
+  //       }
+  //     }
+  //   };
 
-    refreshActiveUsers();
-    const interval = setInterval(refreshActiveUsers, 2000);
+  //   refreshActiveUsers();
+  //   const interval = setInterval(refreshActiveUsers, 2000);
 
-    return () => {
-      isActive = false;
-      clearInterval(interval);
-    };
-  }, [sessionToken, validRoomId]);
+  //   return () => {
+  //     isActive = false;
+  //     clearInterval(interval);
+  //   };
+  // }, [sessionToken, validRoomId]);
 
   // =====================================================
   // FILE PREVIEW URL
@@ -761,6 +804,11 @@ ws.onclose = (event) => {
   // =====================================================
   // SEND TEXT MESSAGE
   // =====================================================
+const resizeMessageInput = (input) => {
+  input.style.height = "auto";
+  input.style.height = `${Math.min(input.scrollHeight, 160)}px`;
+};
+
 const sendMessage = () => {
   const text = message;
   const ws = socketRef.current;
@@ -782,10 +830,15 @@ const sendMessage = () => {
       type: "message",
       message: text,
       file_id: null,
+      ...buildReplyPayload(replyTo),
     })
   );
 
   setMessage("");
+  if (messageInputRef.current) {
+    messageInputRef.current.style.height = "";
+  }
+  setReplyTo(null);
   setError("");
 };
   const handleKeyDown = (event) => {
@@ -964,11 +1017,13 @@ ws.send(
     filename: uploaded?.filename || fileBeingSent.name,
     content_type: fileBeingSent.type,
     size: fileBeingSent.size,
+    ...buildReplyPayload(replyTo),
   })
 );
 
     setPendingFile(null);
     setPendingMessage("");
+    setReplyTo(null);
     setError("");
   } catch (err) {
     setError(getErrorMessage(err, "File upload failed."));
@@ -1656,16 +1711,31 @@ const handleChatStatusChange = async () => {
 {currentRole === "admin" && (
   <button
     type="button"
-    className={`chat-status-btn${isChatEnabled ? "" : " disable"}`}
+    className={`chat-status-btn header-icon-button${isChatEnabled ? "" : " disable"}`}
     onClick={handleChatStatusChange}
     disabled={isChangingChatStatus || !connected}
+    title={
+      isChangingChatStatus
+        ? "Updating chat status"
+        : isChatEnabled
+          ? "Close Chat"
+          : "Open Chat"
+    }
+    aria-label={
+      isChangingChatStatus
+        ? "Updating chat status"
+        : isChatEnabled
+          ? "Close Chat"
+          : "Open Chat"
+    }
   >
-    
-    {isChangingChatStatus
-      ? "Updating..."
-      : isChatEnabled
-        ? "Close Chat"
-        : "Open Chat"}
+    {isChangingChatStatus ? (
+      <LoaderCircle size={19} className="button-icon-spinner" aria-hidden="true" />
+    ) : isChatEnabled ? (
+      <MessageCircleX size={23} strokeWidth={2.2} aria-hidden="true" />
+    ) : (
+      <MessageSquarePlus size={23} strokeWidth={2.2} aria-hidden="true" />
+    )}
   </button>
 )}
 
@@ -1673,11 +1743,22 @@ const handleChatStatusChange = async () => {
 {currentRole === "admin" && (
   <button
     type="button"
-    className="end-room-button"
+    className="end-room-button header-icon-button"
     onClick={handleEndRoom}
     disabled={roomActionLoading}
+    title={roomActionLoading ? "Ending Room..." : "End Room"}
+    aria-label={roomActionLoading ? "Ending Room" : "End Room"}
   >
-    End Room
+    {roomActionLoading ? (
+      <LoaderCircle size={19} className="button-icon-spinner" aria-hidden="true" />
+    ) : (
+      <img
+        className="end-room-exit-icon"
+        src="/end-room-exit-icon.png"
+        alt=""
+        aria-hidden="true"
+      />
+    )}
   </button>
 )}
 
@@ -1733,6 +1814,26 @@ const handleChatStatusChange = async () => {
     );
 
     const hasFile = Boolean(item.file_id);
+    const replyReference =
+      item.reply_to ?? item.reply_to_message ?? item.reply_to_id;
+    const repliedMessage =
+      replyReference && typeof replyReference === "object"
+        ? replyReference
+        : replyReference != null && messages.find(
+            (candidate) =>
+              getMessageId(candidate) !== undefined &&
+              String(getMessageId(candidate)) === String(replyReference)
+          );
+    const replyAuthor =
+      repliedMessage?.user_name ||
+      repliedMessage?.username ||
+      item.reply_to_user_name ||
+      "Message";
+    const replyPreview = repliedMessage
+      ? getMessagePreview(repliedMessage)
+      : item.reply_to_preview || "Original message unavailable";
+    const hasReply = replyReference != null || Boolean(item.reply_to_preview);
+
                 return (
                   <div
                     key={
@@ -1771,6 +1872,13 @@ const handleChatStatusChange = async () => {
                           isMine ? "mine-bubble" : "other-bubble"
                         }`}
                       >
+                        {hasReply && (
+                          <div className="message-reply-quote">
+                            <strong>{replyAuthor}</strong>
+                            <span>{replyPreview}</span>
+                          </div>
+                        )}
+
                         {hasFile && renderFileContent(item)}
 
                       {item.message && (
@@ -1788,6 +1896,19 @@ const handleChatStatusChange = async () => {
                           {isMine && (
                             <span className="message-check">✓✓</span>
                           )}
+  <button
+  type="button"
+  className="message-action-button"
+  onClick={() => {
+    setReplyTo(buildReplyReference(item));
+    setError("");
+    messageInputRef.current?.focus();
+  }}
+  title="Reply to message"
+  aria-label={`Reply to message from ${messageUser}`}
+>
+  <Reply size={15} />
+</button>
   <button
   type="button"
   className="message-action-button"
@@ -1838,6 +1959,23 @@ const handleChatStatusChange = async () => {
       <div className={`message-composer ${!canSendMessages ? "chat-disabled" : ""}`}>
         {renderSelectedFilePreview()}
 
+        {replyTo && (
+          <div className="reply-composer-preview">
+            <div className="reply-composer-details">
+              <strong>Replying to {replyTo.user_name}</strong>
+              <span>{getMessagePreview(replyTo)}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setReplyTo(null)}
+              aria-label="Cancel reply"
+              title="Cancel reply"
+            >
+              <X size={17} />
+            </button>
+          </div>
+        )}
+
         <div className="composer-inner">
           <input
             ref={fileInputRef}
@@ -1859,6 +1997,7 @@ const handleChatStatusChange = async () => {
           </button>
 
 <textarea
+  ref={messageInputRef}
   className={`message-input${canSendMessages ? "" : " disable"}`}
   placeholder={
     !connected
@@ -1869,7 +2008,10 @@ const handleChatStatusChange = async () => {
   }
   value={message}
   onChange={(event) => {
-    if (canSendMessages) setMessage(event.target.value);
+    if (canSendMessages) {
+      setMessage(event.target.value);
+      resizeMessageInput(event.currentTarget);
+    }
   }}
   onKeyDown={handleKeyDown}
   disabled={!connected || !canSendMessages}

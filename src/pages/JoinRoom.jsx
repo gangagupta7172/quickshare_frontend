@@ -27,8 +27,8 @@ function JoinRoom() {
     setError("");
 
     const trimmedRoomId = roomId.trim();
-    if (trimmedRoomId.length !== 8) {
-      setError("Room ID must be exactly 8 characters.");
+    if (trimmedRoomId.length < 2 || trimmedRoomId.length > 16) {
+      setError("Room ID must be between 2 and 16 characters.");
 
       return;
     }
@@ -86,10 +86,10 @@ function JoinRoom() {
 
           <input
             type="text"
-            maxLength={8}
-            placeholder="Enter 8-character Room ID"
+            maxLength={16}
+            placeholder="Enter Room ID (2-16 characters)"
             value={roomId}
-            onChange={(event) => setRoomId(event.target.value.slice(0, 8))}
+            onChange={(event) => setRoomId(event.target.value.slice(0, 16))}
           />
 
 

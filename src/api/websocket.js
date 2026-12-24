@@ -1,6 +1,6 @@
 
 
-const WS_URL = "ws://192.168.0.151:8001";
+const WS_URL = "ws://192.168.0.112:8001";
 export const connectWebSocket = (
   sessionToken,
   onMessage
