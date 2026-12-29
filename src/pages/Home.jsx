@@ -15,6 +15,37 @@ function Home() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
+  const getApiErrorMessage = (err, fallback) => {
+    const detail = err?.response?.data?.detail ?? err?.message;
+
+    if (typeof detail === "string" && detail.trim()) {
+      return detail;
+    }
+
+    if (Array.isArray(detail)) {
+      const messages = detail
+        .map((item) => {
+          if (typeof item === "string") return item;
+          if (typeof item?.msg === "string") {
+            const location = Array.isArray(item.loc)
+              ? item.loc.join(".")
+              : "";
+            return location ? `${location}: ${item.msg}` : item.msg;
+          }
+          return "";
+        })
+        .filter(Boolean);
+
+      if (messages.length) return messages.join("; ");
+    }
+
+    if (detail && typeof detail === "object" && typeof detail.msg === "string") {
+      return detail.msg;
+    }
+
+    return fallback;
+  };
+
   
   const validateRoomId = () => {
     const trimmedRoomId = roomId.trim();
@@ -72,9 +103,7 @@ function Home() {
       ) {
         setError("Room already exists. Please join this room.");
       } else {
-        setError(
-          detail || err.message || "Failed to create room."
-        );
+        setError(getApiErrorMessage(err, "Failed to create room."));
       }
     } finally {
       setLoading(false);
@@ -101,9 +130,7 @@ function Home() {
       setError(
         err.response?.status === 404
           ? "Room not found. Please create the room first."
-          : err.response?.data?.detail ||
-              err.message ||
-              "Failed to join room."
+          : getApiErrorMessage(err, "Failed to join room.")
       );
     } finally {
       setLoading(false);

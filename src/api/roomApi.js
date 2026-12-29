@@ -58,46 +58,10 @@ export const getActiveUsersApi = async (sessionToken) => {
 };
 
 // =========================================================
-// FILE TO BASE64
-// =========================================================
-const fileToBase64 = (file) => {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-
-    reader.onload = () => {
-      try {
-        const result = reader.result;
-
-        if (typeof result !== "string") {
-          throw new Error("Invalid file data");
-        }
-
-        const base64 = result.split(",")[1];
-
-        if (!base64) {
-          throw new Error("Could not convert file to Base64");
-        }
-
-        resolve(base64);
-      } catch (error) {
-        reject(error);
-      }
-    };
-
-    reader.onerror = () => {
-      reject(new Error("Could not read file"));
-    };
-
-    reader.readAsDataURL(file);
-  });
-};
-
-// =========================================================
 // UPLOAD FILE
 // =========================================================
 export const uploadFileApi = async (roomId, sessionToken, file) => {
-  const base64Data = await fileToBase64(file);
-  const formData = new URLSearchParams();
+  const formData = new FormData();
 
   formData.append("room_id", roomId);
   formData.append("session_token", sessionToken);
@@ -106,13 +70,9 @@ export const uploadFileApi = async (roomId, sessionToken, file) => {
     "content_type",
     file.type || "application/octet-stream"
   );
-  formData.append("file_data", base64Data);
+  formData.append("file_data", file, file.name);
 
-  return axios.post(`${API_URL}/upload`, formData, {
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded",
-    },
-  });
+  return axios.post(`${API_URL}/upload`, formData);
 };
 
 // =========================================================

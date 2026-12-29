@@ -429,7 +429,7 @@ body {
 ========================================= */
 
 .chat-header {
-  height: 105px;
+  height: 84px;
 
   padding:
     0 7%;
@@ -476,7 +476,7 @@ body {
 
   align-items: center;
 
-  height: 65px;
+  height: 48px;
 }
 
 
@@ -1068,7 +1068,7 @@ body {
 
 
   .chat-header {
-    height: 85px;
+    height: 68px;
 
     padding:
       0 20px;
@@ -1245,7 +1245,8 @@ body {
    ========================================================= */
 
 .chat-header {
-  min-height: 105px;
+  height: 84px;
+  min-height: 84px;
 
   background: rgba(255, 255, 255, 0.96);
 
@@ -1255,7 +1256,7 @@ body {
   align-items: center;
   justify-content: space-between;
 
-  padding: 22px 7%;
+  padding: 8px 7%;
 
   box-sizing: border-box;
 }
@@ -1300,7 +1301,8 @@ body {
 /* BRAND TEXT */
 
 .chat-brand-name {
-  font-size: 28px;
+  line-height: 1;
+  font-size: 24px;
   font-weight: 800;
 
   color: var(--qs-text);
@@ -1309,10 +1311,12 @@ body {
 .chat-room-label {
   margin-top: 3px;
 
-  font-size: 12px;
+  margin-top: 2px;
+  font-size: 11px;
+  line-height: 1.1;
   font-weight: 700;
 
-  letter-spacing: 2px;
+  letter-spacing: 1.5px;
 
   color: #7b708d;
 }
@@ -2608,7 +2612,8 @@ body {
 
   flex-shrink: 0;
 
-  min-height: 105px;
+  height: 84px;
+  min-height: 84px;
 }
 
 /* Main chat area fills remaining screen space */
@@ -3482,17 +3487,23 @@ body {
 /* ACTIVE USERS */
 .active-users-list {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 10px;
-  margin-top: 8px;
+  gap: 6px;
+  max-width: 360px;
+  max-height: 26px;
+  margin-top: 3px;
+  overflow-x: auto;
+  overflow-y: hidden;
 }
 
 .active-user-item {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
+  gap: 6px;
+  min-height: 24px;
+  padding: 3px 8px;
   background: #f4effb;
   border: 1px solid #e4d8f2;
   border-radius: 10px;
@@ -3543,11 +3554,11 @@ body {
 /* Header adapts to narrow screens */
 .chat-header {
   height: auto;
-  min-height: 0;
+  min-height: 112px;
 
   flex-shrink: 0;
 
-  padding: 12px 16px;
+  padding: 8px 16px;
 
   display: flex;
   flex-wrap: wrap;
@@ -3652,7 +3663,9 @@ body {
 
 @media (max-width: 600px) {
   .chat-header {
-    padding: 10px 12px;
+    height: auto;
+    min-height: 112px;
+    padding: 8px 12px;
     gap: 10px;
   }
 
@@ -3811,8 +3824,10 @@ body {
 
 @media (max-width: 600px) {
   .chat-header {
+    height: auto;
+    min-height: 112px;
     gap: 6px;
-    padding: 8px 10px;
+    padding: 6px 10px;
   }
 
   .chat-brand {
@@ -3901,16 +3916,33 @@ body {
 }
 
 .chat-status-btn {
-  padding: 6px 10px;
-  font-size: 12px;
-  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
   border: 1px solid #8b7cc8;
   border-radius: 6px;
   background: #f0edfa;
   color: #5b4b91;
   cursor: pointer;
-  white-space: nowrap;
   transition: 0.2s ease;
+}
+
+.chat-status-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: chat-status-spin 0.7s linear infinite;
+}
+
+@keyframes chat-status-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .chat-status-btn:hover {
@@ -3937,6 +3969,78 @@ body {
   opacity: 0.45;
   pointer-events: none;
   cursor: not-allowed;
+}
+
+.chat-header-actions {
+  /* display: flex; */
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.chat-header-actions .room-status-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 112px;
+  min-width: 112px;
+  height: 56px;
+  min-height: 56px;
+  padding: 0;
+  border-radius: 14px;
+  font-size: 16px;
+}
+
+.chat-header-actions .chat-status-btn,
+.chat-header-actions .end-room-button {
+  display: inline-flex;
+  flex: 0 0 56px;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  min-width: 56px;
+  height: 56px;
+  min-height: 56px;
+  padding: 0;
+  border-radius: 12px;
+}
+
+.chat-header-actions .exit-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 164px;
+  min-width: 164px;
+  height: 56px;
+  min-height: 56px;
+  padding: 0;
+  border-radius: 14px;
+  font-size: 16px;
+}
+
+@media (max-width: 600px) {
+  .chat-header-actions {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .chat-header-actions .room-status-btn {
+    width: 96px;
+    min-width: 96px;
+  }
+
+  .chat-header-actions .chat-status-btn,
+  .chat-header-actions .end-room-button {
+    flex: 0 0 56px;
+    width: 56px;
+    min-width: 56px;
+  }
+
+  .chat-header-actions .exit-button {
+    width: 162px;
+    min-width: 162px;
+  }
 }
 
 .quick-share-home-page {
@@ -4050,7 +4154,7 @@ body {
   flex-direction: column;
   align-items: stretch;
   width: min(690px, calc(100% - 24px));
-  margin: auto 0;
+  margin: 24px;
   padding: 18px 38px 32px;
   border: 2px solid #e0d3ff;
   border-radius: 34px;
