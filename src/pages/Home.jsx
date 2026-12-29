@@ -49,7 +49,6 @@ function Home() {
   
   const validateRoomId = () => {
     const trimmedRoomId = roomId.trim();
-
     if (trimmedRoomId.length < 2 || trimmedRoomId.length > 16) {
       setError("Room ID must be between 2 and 16 characters.");
       return false;
