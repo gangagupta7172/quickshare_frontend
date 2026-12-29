@@ -1596,12 +1596,12 @@ const handleChatStatusChange = async () => {
           <div>
             <div className="chat-brand-name">Quick Share</div>
 
-            <div className="chat-room-label">
+            <div className="chat-room-label chat-room-id-label">
               ROOM · {roomId || "No room ID"}
             </div>
 
             
-<div className="chat-room-label">
+<div className="chat-room-label active-users-label">
   Active users ({activeUsersCount})
 </div>
 

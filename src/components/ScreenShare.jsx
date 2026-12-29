@@ -396,6 +396,7 @@ const ScreenShare = ({ socket, userName }) => {
 
   return (
     <div
+      className="screen-share-bar"
       style={{
         padding: "8px 16px",
         borderBottom: "1px solid #eee",
