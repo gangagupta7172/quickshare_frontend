@@ -27,8 +27,8 @@ function JoinRoom() {
     setError("");
 
     const trimmedRoomId = roomId.trim();
-    if (trimmedRoomId.length < 2 || trimmedRoomId.length > 16) {
-      setError("Room ID must be between 2 and 16 characters.");
+    if (!/^[A-Za-z]{2,16}$/.test(trimmedRoomId)) {
+      setError("Room ID must contain 2 to 16 letters only.");
 
       return;
     }
@@ -86,10 +86,15 @@ function JoinRoom() {
 
           <input
             type="text"
+            minLength={2}
             maxLength={16}
-            placeholder="Enter Room ID (2-16 characters)"
+            pattern="[A-Za-z]{2,16}"
+            title="Use 2 to 16 letters only"
+            placeholder="Enter Room ID (2-16 letters)"
             value={roomId}
-            onChange={(event) => setRoomId(event.target.value.slice(0, 16))}
+            onChange={(event) =>
+              setRoomId(event.target.value.replace(/[^A-Za-z]/g, "").slice(0, 16))
+            }
           />
 
 

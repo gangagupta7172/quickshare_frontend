@@ -4042,9 +4042,12 @@ body {
     min-width: 162px;
   }
 
-  .chat-room-id-label,
   .active-users-label {
     display: none;
+  }
+
+  .chat-room-id-label {
+    display: block;
   }
 
   .chat-header .chat-brand {
