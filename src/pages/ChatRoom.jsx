@@ -31,6 +31,41 @@ const API_URL = "http://192.168.0.112:8000";
 const normalizeRole = (role) =>
   String(role || "user").trim().toLowerCase();
 
+const getActualFileId = (item) => {
+  if (item === null || item === undefined) return "";
+
+  if (typeof item === "string" || typeof item === "number") {
+    return String(item).trim();
+  }
+
+  if (typeof item !== "object") return "";
+
+  const nestedFile =
+    item.file && typeof item.file === "object" ? item.file : null;
+
+  const candidates = [
+    item.file_id,
+    item.fileId,
+    item.id,
+    item._id,
+    nestedFile?.file_id,
+    nestedFile?.fileId,
+    nestedFile?.id,
+    nestedFile?._id,
+  ];
+
+  for (const candidate of candidates) {
+    if (
+      (typeof candidate === "string" || typeof candidate === "number") &&
+      String(candidate).trim()
+    ) {
+      return String(candidate).trim();
+    }
+  }
+
+  return "";
+};
+
 const getActualFilename = (item, fallback = "Shared file") => {
   if (!item || typeof item !== "object") return fallback;
 
@@ -324,10 +359,11 @@ const handleCopyMessage = async (item) => {
 
   const getFileUrl = useCallback(
     (fileId) => {
-      if (!fileId || !sessionToken) return "";
+      const normalizedFileId = getActualFileId(fileId);
+      if (!normalizedFileId || !sessionToken) return "";
 
       return `${API_URL}/file/${encodeURIComponent(
-        fileId
+        normalizedFileId
       )}?session_token=${encodeURIComponent(sessionToken)}`;
     },
     [sessionToken]
@@ -579,8 +615,7 @@ console.log("Received message object:", messageObject);
     return;
   }
 
-  const receivedFileId =
-    messageObject.file_id ?? messageObject.file?.file_id;
+  const receivedFileId = getActualFileId(messageObject);
   const rememberedFilename = receivedFileId
     ? sentFileNamesRef.current.get(String(receivedFileId))
     : null;
@@ -662,7 +697,7 @@ console.log("Received message object:", messageObject);
           messageObject.created_at ||
           messageObject.timestamp ||
           "",
-        messageObject.file_id || "",
+        getActualFileId(normalizedMessageObject),
         fileName,
         typeof messageObject.message === "string"
           ? messageObject.message
@@ -681,7 +716,7 @@ console.log("Received message object:", messageObject);
       typeof messageObject.message === "string"
         ? messageObject.message.trim()
         : "";
-    const notificationBody = messageObject.file_id || fileName
+    const notificationBody = getActualFileId(normalizedMessageObject) || fileName
       ? fileName || "Sent a file"
       : messagePreview
         ? `${messagePreview.slice(0, 120)}${
@@ -913,7 +948,8 @@ const handleDeleteMessage = (messageId) => {
   // =====================================================
 
   const openFile = (fileId) => {
-    const url = getFileUrl(fileId);
+    const normalizedFileId = getActualFileId(fileId);
+    const url = getFileUrl(normalizedFileId);
 
     if (!url) {
       setError("File URL or session token is missing.");
@@ -924,7 +960,9 @@ const handleDeleteMessage = (messageId) => {
   };
 
   const downloadFile = async (fileId, filename) => {
-    if (!fileId || !sessionToken) {
+    const normalizedFileId = getActualFileId(fileId);
+
+    if (!normalizedFileId || !sessionToken) {
       setError("File ID or session token is missing.");
       return;
     }
@@ -932,7 +970,7 @@ const handleDeleteMessage = (messageId) => {
     let objectUrl = "";
 
     try {
-      const response = await downloadFileApi(fileId, sessionToken);
+      const response = await downloadFileApi(normalizedFileId, sessionToken);
       objectUrl = window.URL.createObjectURL(response.data);
 
       const link = document.createElement("a");
@@ -1052,7 +1090,7 @@ const handleSendFile = async () => {
       console.log("FILE UPLOAD RESPONSE:", response.data);
 
       const uploaded = response.data?.data ?? response.data;
-      const fileId = uploaded?.file_id;
+      const fileId = getActualFileId(uploaded);
 
       if (!fileId) {
         throw new Error("Backend did not return file_id.");
@@ -1495,7 +1533,7 @@ const handleChatStatusChange = async () => {
   // =====================================================
 
   const renderFileContent = (item) => {
-    const fileId = item.file_id;
+    const fileId = getActualFileId(item);
     const fileUrl = getFileUrl(fileId);
     const contentType = item.content_type || item.file_content_type || "";
     const rememberedFilename = fileId
@@ -1860,7 +1898,7 @@ const handleChatStatusChange = async () => {
       item.sent_at || item.created_at
     );
 
-    const hasFile = Boolean(item.file_id);
+    const hasFile = Boolean(getActualFileId(item));
                 return (
                   <div
                     key={
