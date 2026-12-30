@@ -31,6 +31,36 @@ const API_URL = "http://192.168.0.112:8000";
 const normalizeRole = (role) =>
   String(role || "user").trim().toLowerCase();
 
+const getActualFilename = (item, fallback = "Shared file") => {
+  if (!item || typeof item !== "object") return fallback;
+
+  const nestedFile =
+    item.file && typeof item.file === "object" ? item.file : null;
+
+  const candidates = [
+    item.filename,
+    item.file_name,
+    item.original_filename,
+    item.original_name,
+    item.fileName,
+    item.name,
+    nestedFile?.filename,
+    nestedFile?.file_name,
+    nestedFile?.original_filename,
+    nestedFile?.original_name,
+    nestedFile?.fileName,
+    nestedFile?.name,
+  ];
+
+  for (const candidate of candidates) {
+    if (typeof candidate === "string" && candidate.trim()) {
+      return candidate.trim();
+    }
+  }
+
+  return fallback;
+};
+
 const getChatEnabledStatus = (payload) => {
   for (const key of ["enabled", "chat_type", "chat_enabled"]) {
     if (typeof payload?.[key] === "boolean") {
@@ -171,6 +201,7 @@ const [isChangingChatStatus, setIsChangingChatStatus] = useState(false);
   const messagesEndRef = useRef(null);
   const actionLockRef = useRef(false);
   const seenMessageIdsRef = useRef(new Set());
+  const sentFileNamesRef = useRef(new Map());
   const notificationMessageKeysRef = useRef(new Map());
   const activeNotificationsRef = useRef(new Map());
   const [copiedMessageId, setCopiedMessageId] = React.useState(null);
@@ -542,6 +573,24 @@ console.log("Received message object:", messageObject);
     return;
   }
 
+  const receivedFileId =
+    messageObject.file_id ?? messageObject.file?.file_id;
+  const rememberedFilename = receivedFileId
+    ? sentFileNamesRef.current.get(String(receivedFileId))
+    : null;
+  const receivedFilename = getActualFilename(
+    messageObject,
+    rememberedFilename || ""
+  );
+  const normalizedMessageObject =
+    receivedFileId && receivedFilename
+      ? {
+          ...messageObject,
+          file_id: receivedFileId,
+          filename: receivedFilename,
+        }
+      : messageObject;
+
   const incomingId =
     messageObject._id ?? messageObject.message_id;
   const incomingIdKey =
@@ -572,19 +621,19 @@ console.log("Received message object:", messageObject);
       return previous;
     }
 
-    return [...previous, messageObject];
+    return [...previous, normalizedMessageObject];
   });
 
   const sender =
-    messageObject.user_name || messageObject.username || "User";
+    normalizedMessageObject.user_name || normalizedMessageObject.username || "User";
   const senderName =
-    typeof messageObject.user_name === "string"
-      ? messageObject.user_name.trim()
-      : typeof messageObject.username === "string"
-        ? messageObject.username.trim()
+    typeof normalizedMessageObject.user_name === "string"
+      ? normalizedMessageObject.user_name.trim()
+      : typeof normalizedMessageObject.username === "string"
+        ? normalizedMessageObject.username.trim()
         : "";
   const senderToken =
-    messageObject.session_token ?? messageObject.sessionToken;
+    normalizedMessageObject.session_token ?? normalizedMessageObject.sessionToken;
   const isOwnMessage =
     (senderToken && String(senderToken) === sessionToken) ||
     senderName.toLowerCase() === userName.trim().toLowerCase();
@@ -597,10 +646,7 @@ console.log("Received message object:", messageObject);
   ) {
     console.log("NOTIFICATION CONDITION REACHED");
 
-    const fileName =
-      typeof messageObject.filename === "string"
-        ? messageObject.filename.trim()
-        : "";
+    const fileName = getActualFilename(normalizedMessageObject, "");
 
     const notificationKey =
       incomingIdKey ||
@@ -982,13 +1028,16 @@ const handleSendFile = async () => {
       throw new Error("Backend did not return file_id.");
     }
 
+    const sentFilename = getActualFilename(uploaded, fileBeingSent.name);
+    sentFileNamesRef.current.set(String(fileId), sentFilename);
+
   
 ws.send(
   JSON.stringify({
     type: "message",
     message: caption,
     file_id: fileId,
-    filename: uploaded?.filename || fileBeingSent.name,
+    filename: sentFilename,
     content_type: fileBeingSent.type,
     size: fileBeingSent.size,
   })
@@ -1418,8 +1467,11 @@ const handleChatStatusChange = async () => {
   const renderFileContent = (item) => {
     const fileId = item.file_id;
     const fileUrl = getFileUrl(fileId);
-    const contentType = item.content_type || "";
-    const filename = item.filename || "Shared file";
+    const contentType = item.content_type || item.file_content_type || "";
+    const rememberedFilename = fileId
+      ? sentFileNamesRef.current.get(String(fileId))
+      : null;
+    const filename = getActualFilename(item, rememberedFilename || "Shared file");
 
     if (contentType.startsWith("image/")) {
       return (
