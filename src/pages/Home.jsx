@@ -50,8 +50,12 @@ function Home() {
   const validateRoomId = () => {
     const trimmedRoomId = roomId.trim();
 
-    if (!/^[A-Za-z]{2,16}$/.test(trimmedRoomId)) {
-      setError("Room ID must contain 2 to 16 letters only.");
+    if (
+      trimmedRoomId.length < 2 ||
+      trimmedRoomId.length > 16 ||
+      /[\u0000-\u001F\u007F]/.test(trimmedRoomId)
+    ) {
+      setError("Room ID must contain 2 to 16 characters.");
       return false;
     }
 
@@ -177,12 +181,11 @@ function Home() {
                 type="text"
                 minLength={2}
                 maxLength={16}
-                pattern="[A-Za-z]{2,16}"
-                title="Use 2 to 16 letters only"
-                placeholder="Enter Room ID (2-16 letters)"
+                title="Use 2 to 16 characters"
+                placeholder="Enter Room ID (2-16 characters)"
                 value={roomId}
                 onChange={(event) => {
-                  setRoomId(event.target.value.replace(/[^A-Za-z]/g, "").slice(0, 16));
+                  setRoomId(event.target.value.slice(0, 16));
                   setError("");
                 }}
                 disabled={loading}

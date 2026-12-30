@@ -2226,7 +2226,7 @@ body {
 
 .selected-file-preview {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 12px;
   padding: 14px;
   margin: 0 16px 12px;
@@ -2263,6 +2263,63 @@ body {
 
 .selected-file-preview button:hover {
   opacity: 0.85;
+}
+
+.selected-file-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+  width: 100%;
+}
+
+.selected-file-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid #e5daF6;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.selected-file-item .selected-file-thumbnail {
+  width: 54px;
+  height: 54px;
+  flex: 0 0 54px;
+}
+
+.selected-file-item .selected-file-details {
+  min-width: 0;
+  flex: 1;
+}
+
+.selected-file-item strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.remove-selected-file-button {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  padding: 0 !important;
+  font-size: 20px !important;
+  line-height: 1;
+}
+
+.selected-file-actions {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  width: 100%;
+}
+
+.selected-file-actions .file-caption-input {
+  flex: 1;
+  min-width: 180px;
 }
 
 .selected-file-preview button:disabled {

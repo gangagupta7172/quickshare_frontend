@@ -31,6 +31,41 @@ const API_URL = "http://192.168.0.112:8000";
 const normalizeRole = (role) =>
   String(role || "user").trim().toLowerCase();
 
+const getActualFileId = (item) => {
+  if (item === null || item === undefined) return "";
+
+  if (typeof item === "string" || typeof item === "number") {
+    return String(item).trim();
+  }
+
+  if (typeof item !== "object") return "";
+
+  const nestedFile =
+    item.file && typeof item.file === "object" ? item.file : null;
+
+  const candidates = [
+    item.file_id,
+    item.fileId,
+    item.id,
+    item._id,
+    nestedFile?.file_id,
+    nestedFile?.fileId,
+    nestedFile?.id,
+    nestedFile?._id,
+  ];
+
+  for (const candidate of candidates) {
+    if (
+      (typeof candidate === "string" || typeof candidate === "number") &&
+      String(candidate).trim()
+    ) {
+      return String(candidate).trim();
+    }
+  }
+
+  return "";
+};
+
 const getActualFilename = (item, fallback = "Shared file") => {
   if (!item || typeof item !== "object") return fallback;
 
@@ -160,9 +195,9 @@ const ChatRoom = () => {
   const [error, setError] = useState("");
 
   // File preview state
-  const [pendingFile, setPendingFile] = useState(null);
+  const [pendingFiles, setPendingFiles] = useState([]);
   const [pendingMessage, setPendingMessage] = useState("");
-  const [previewUrl, setPreviewUrl] = useState("");
+  const [previewUrls, setPreviewUrls] = useState([]);
 
   // Active users and WebSocket
   const [activeUsers, setActiveUsers] = useState([]);
@@ -324,10 +359,11 @@ const handleCopyMessage = async (item) => {
 
   const getFileUrl = useCallback(
     (fileId) => {
-      if (!fileId || !sessionToken) return "";
+      const normalizedFileId = getActualFileId(fileId);
+      if (!normalizedFileId || !sessionToken) return "";
 
       return `${API_URL}/file/${encodeURIComponent(
-        fileId
+        normalizedFileId
       )}?session_token=${encodeURIComponent(sessionToken)}`;
     },
     [sessionToken]
@@ -367,16 +403,22 @@ const handleCopyMessage = async (item) => {
   // =====================================================
 
   useEffect(() => {
-    if (!pendingFile) {
-      setPreviewUrl("");
+    if (pendingFiles.length === 0) {
+      setPreviewUrls([]);
       return undefined;
     }
 
-    const url = URL.createObjectURL(pendingFile);
-    setPreviewUrl(url);
+    const urls = pendingFiles.map((file) =>
+      file.type.startsWith("image/") || file.type.startsWith("video/")
+        ? URL.createObjectURL(file)
+        : ""
+    );
+    setPreviewUrls(urls);
 
-    return () => URL.revokeObjectURL(url);
-  }, [pendingFile]);
+    return () => urls.forEach((url) => {
+      if (url) URL.revokeObjectURL(url);
+    });
+  }, [pendingFiles]);
 
   // =====================================================
   // LOAD MESSAGE HISTORY
@@ -573,8 +615,7 @@ console.log("Received message object:", messageObject);
     return;
   }
 
-  const receivedFileId =
-    messageObject.file_id ?? messageObject.file?.file_id;
+  const receivedFileId = getActualFileId(messageObject);
   const rememberedFilename = receivedFileId
     ? sentFileNamesRef.current.get(String(receivedFileId))
     : null;
@@ -656,7 +697,7 @@ console.log("Received message object:", messageObject);
           messageObject.created_at ||
           messageObject.timestamp ||
           "",
-        messageObject.file_id || "",
+        getActualFileId(normalizedMessageObject),
         fileName,
         typeof messageObject.message === "string"
           ? messageObject.message
@@ -675,7 +716,7 @@ console.log("Received message object:", messageObject);
       typeof messageObject.message === "string"
         ? messageObject.message.trim()
         : "";
-    const notificationBody = messageObject.file_id || fileName
+    const notificationBody = getActualFileId(normalizedMessageObject) || fileName
       ? fileName || "Sent a file"
       : messagePreview
         ? `${messagePreview.slice(0, 120)}${
@@ -907,7 +948,8 @@ const handleDeleteMessage = (messageId) => {
   // =====================================================
 
   const openFile = (fileId) => {
-    const url = getFileUrl(fileId);
+    const normalizedFileId = getActualFileId(fileId);
+    const url = getFileUrl(normalizedFileId);
 
     if (!url) {
       setError("File URL or session token is missing.");
@@ -918,7 +960,9 @@ const handleDeleteMessage = (messageId) => {
   };
 
   const downloadFile = async (fileId, filename) => {
-    if (!fileId || !sessionToken) {
+    const normalizedFileId = getActualFileId(fileId);
+
+    if (!normalizedFileId || !sessionToken) {
       setError("File ID or session token is missing.");
       return;
     }
@@ -926,7 +970,7 @@ const handleDeleteMessage = (messageId) => {
     let objectUrl = "";
 
     try {
-      const response = await downloadFileApi(fileId, sessionToken);
+      const response = await downloadFileApi(normalizedFileId, sessionToken);
       objectUrl = window.URL.createObjectURL(response.data);
 
       const link = document.createElement("a");
@@ -960,25 +1004,48 @@ const handleDeleteMessage = (messageId) => {
   };
 
   const handleFileSelect = (event) => {
-    const file = event.target.files?.[0];
+    const files = Array.from(event.target.files || []);
     event.target.value = "";
 
-    if (!file) return;
+    if (files.length === 0) return;
 
     if (!sessionToken || !validRoomId) {
       setError("Room ID or session token is missing.");
       return;
     }
 
-    setPendingFile(file);
-    setPendingMessage("");
+    setPendingFiles((previous) => {
+      const existingKeys = new Set(
+        previous.map((file) =>
+          `${file.name}-${file.size}-${file.lastModified}-${file.type}`
+        )
+      );
+
+      return [
+        ...previous,
+        ...files.filter((file) => {
+          const key = `${file.name}-${file.size}-${file.lastModified}-${file.type}`;
+          if (existingKeys.has(key)) return false;
+          existingKeys.add(key);
+          return true;
+        }),
+      ];
+    });
     setError("");
   };
 
-  const cancelSelectedFile = () => {
+  const removeSelectedFile = (index) => {
     if (uploading) return;
 
-    setPendingFile(null);
+    setPendingFiles((previous) =>
+      previous.filter((_, fileIndex) => fileIndex !== index)
+    );
+  };
+
+  const cancelSelectedFiles = () => {
+    if (uploading) return;
+
+    setPendingFiles([]);
     setPendingMessage("");
     setError("");
 
@@ -993,7 +1060,7 @@ const handleDeleteMessage = (messageId) => {
 
   
 const handleSendFile = async () => {
-  if (!pendingFile || uploading || !canSendMessages) return;
+  if (pendingFiles.length === 0 || uploading || !canSendMessages) return;
 
   if (!sessionToken || !validRoomId) {
     setError("Room ID or session token is missing.");
@@ -1011,39 +1078,40 @@ const handleSendFile = async () => {
     setUploading(true);
     setError("");
 
-    const fileBeingSent = pendingFile;
     const caption = pendingMessage.trim();
 
-    const response = await uploadFileApi(
-      roomId,
-      sessionToken,
-      fileBeingSent
-    );
-    console.log("FILE UPLOAD RESPONSE:", response.data);
+    for (let index = 0; index < pendingFiles.length; index += 1) {
+      const fileBeingSent = pendingFiles[index];
+      const response = await uploadFileApi(
+        roomId,
+        sessionToken,
+        fileBeingSent
+      );
+      console.log("FILE UPLOAD RESPONSE:", response.data);
 
-    const uploaded = response.data?.data ?? response.data;
-    const fileId = uploaded?.file_id;
+      const uploaded = response.data?.data ?? response.data;
+      const fileId = getActualFileId(uploaded);
 
-    if (!fileId) {
-      throw new Error("Backend did not return file_id.");
+      if (!fileId) {
+        throw new Error("Backend did not return file_id.");
+      }
+
+      const sentFilename = getActualFilename(uploaded, fileBeingSent.name);
+      sentFileNamesRef.current.set(String(fileId), sentFilename);
+
+      ws.send(
+        JSON.stringify({
+          type: "message",
+          message: index === 0 ? caption : "",
+          file_id: fileId,
+          filename: sentFilename,
+          content_type: fileBeingSent.type,
+          size: fileBeingSent.size,
+        })
+      );
     }
 
-    const sentFilename = getActualFilename(uploaded, fileBeingSent.name);
-    sentFileNamesRef.current.set(String(fileId), sentFilename);
-
-  
-ws.send(
-  JSON.stringify({
-    type: "message",
-    message: caption,
-    file_id: fileId,
-    filename: sentFilename,
-    content_type: fileBeingSent.type,
-    size: fileBeingSent.size,
-  })
-);
-
-    setPendingFile(null);
+    setPendingFiles([]);
     setPendingMessage("");
     setError("");
   } catch (err) {
@@ -1465,7 +1533,7 @@ const handleChatStatusChange = async () => {
   // =====================================================
 
   const renderFileContent = (item) => {
-    const fileId = item.file_id;
+    const fileId = getActualFileId(item);
     const fileUrl = getFileUrl(fileId);
     const contentType = item.content_type || item.file_content_type || "";
     const rememberedFilename = fileId
@@ -1561,71 +1629,84 @@ const handleChatStatusChange = async () => {
   // =====================================================
 
   const renderSelectedFilePreview = () => {
-    if (!pendingFile) return null;
-
-    const isImage = pendingFile.type.startsWith("image/");
-    const isVideo = pendingFile.type.startsWith("video/");
+    if (pendingFiles.length === 0) return null;
 
     return (
       <div className="selected-file-preview">
-        {isImage && previewUrl && (
-          <img
-            src={previewUrl}
-            alt={pendingFile.name}
-            className="selected-file-thumbnail"
-          />
-        )}
+        <div className="selected-file-list">
+          {pendingFiles.map((file, index) => {
+            const isImage = file.type.startsWith("image/");
+            const isVideo = file.type.startsWith("video/");
+            const previewUrl = previewUrls[index];
 
-        {isVideo && previewUrl && (
-          <video
-            src={previewUrl}
-            controls
-            className="selected-file-thumbnail"
-          />
-        )}
+            return (
+              <div className="selected-file-item" key={`${file.name}-${file.size}-${file.lastModified}-${index}`}>
+                {isImage && previewUrl ? (
+                  <img
+                    src={previewUrl}
+                    alt={file.name}
+                    className="selected-file-thumbnail"
+                  />
+                ) : isVideo && previewUrl ? (
+                  <video
+                    src={previewUrl}
+                    controls
+                    className="selected-file-thumbnail"
+                  />
+                ) : (
+                  <div className="selected-file-icon">📎</div>
+                )}
 
-        {!isImage && !isVideo && (
-          <div className="selected-file-icon">📎</div>
-        )}
+                <div className="selected-file-details">
+                  <strong>{file.name}</strong>
+                  <span>
+                    {file.type || "File"} · { (file.size / 1024).toFixed(1)} KB
+                  </span>
+                </div>
 
-        <div className="selected-file-details">
-          <strong>{pendingFile.name}</strong>
+                <button
+                  type="button"
+                  className="remove-selected-file-button"
+                  onClick={() => removeSelectedFile(index)}
+                  disabled={uploading}
+                  aria-label={`Remove ${file.name}`}
+                >
+                  ×
+                </button>
+              </div>
+            );
+          })}
+        </div>
 
-          <span>
-            {pendingFile.type || "File"} ·{" "}
-            {(pendingFile.size / 1024).toFixed(1)} KB
-          </span>
-
+        <div className="selected-file-actions">
           <textarea
             className={`file-caption-input${canSendMessages ? "" : " disable"}`}
-            placeholder="Write a message with this file..."
+            placeholder="Write a message with these files..."
             value={pendingMessage}
-            onChange={(event) =>
-              setPendingMessage(event.target.value)
-            }
+            onChange={(event) => setPendingMessage(event.target.value)}
             rows={2}
             disabled={uploading || !canSendMessages}
           />
 
-          <div className="selected-file-actions">
-            <button
-              type="button"
-              className="cancel-file-button"
-              onClick={cancelSelectedFile}
-              disabled={uploading}
-            >
-              Cancel
-            </button>
+          <button
+            type="button"
+            className="cancel-file-button"
+            onClick={cancelSelectedFiles}
+            disabled={uploading}
+          >
+            Cancel
+          </button>
 
-            <button
-              type="button"
-              className="send-file-button"
-              onClick={handleSendFile}
-              disabled={uploading || !connected || !canSendMessages}
-            >
-              {uploading ? "Uploading..." : "Send File"}
-            </button>
-          </div>
+          <button
+            type="button"
+            className="send-file-button"
+            onClick={handleSendFile}
+            disabled={uploading || !connected || !canSendMessages}
+          >
+            {uploading
+              ? `Uploading ${pendingFiles.length} file${pendingFiles.length === 1 ? "" : "s"}...`
+              : `Send ${pendingFiles.length} file${pendingFiles.length === 1 ? "" : "s"}`}
+          </button>
         </div>
       </div>
     );
@@ -1817,7 +1898,7 @@ const handleChatStatusChange = async () => {
       item.sent_at || item.created_at
     );
 
-    const hasFile = Boolean(item.file_id);
+    const hasFile = Boolean(getActualFileId(item));
                 return (
                   <div
                     key={
@@ -1927,6 +2008,7 @@ const handleChatStatusChange = async () => {
           <input
             ref={fileInputRef}
             type="file"
+            multiple
             className={`file-input${canSendMessages ? "" : " disable"}`}
             hidden
             disabled={!canSendMessages}
